@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Semantic Cache RAG
 
 **Chat with your own documents. Repeated questions are answered instantly from a semantic cache, at zero LLM cost.**
