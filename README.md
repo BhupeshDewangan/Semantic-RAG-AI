@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Semantic Cache RAG
 
 **Chat with your own documents. Repeated questions are answered instantly from a semantic cache, at zero LLM cost.**
@@ -179,3 +180,7 @@ semantic-rag/
 ## License
 
 MIT. See [LICENSE](LICENSE).
+=======
+# Semantic-RAG-AI
+RAG chatbot for your PDFs and DOCX files with a semantic cache: repeated questions are answered instantly without an LLM call. FastAPI · Qdrant · Upstash Redis · Gemini · guardrails · LangSmith tracing. Runs on free tiers.
+>>>>>>> de377a06b6e46945dad49e36807f89b6e8817e1c
