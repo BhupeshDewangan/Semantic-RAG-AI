@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic-settings
+qdrant-client
+upstash-redis
+google-genai
+pypdf
+python-docx
+pyjwt
+langsmith

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Ask questions about your own documents.">
+  <title>Semantic RAG</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%234f46e5%22/><path d=%22M16 7 7 12l9 5 9-5-9-5Zm-9 9 9 5 9-5M7 20l9 5 9-5%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+  <script>
+    /* apply the saved theme before the first paint, so there is no flash */
+    try {
+      var t = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/style.css?v=3">
+</head>
+<body>
+
+<!-- ═════════════ Sign in ═════════════ -->
+<div id="auth-view" class="auth" hidden>
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="brand"><span class="brand-mark"><i data-icon="logo" data-size="20"></i></span><span>Semantic RAG</span></div>
+    <div class="auth-hero">
+      <h2>Ask your documents.<br>Get answers in seconds.</h2>
+      <p>Upload your files once, then chat with them. Questions you have asked before are answered instantly.</p>
+      <ul class="auth-points">
+        <li><i data-icon="file" data-size="18"></i><span><b>PDF, DOCX and TXT</b> are supported</span></li>
+        <li><i data-icon="zap" data-size="18"></i><span><b>Smart cache</b> remembers similar questions</span></li>
+        <li><i data-icon="shield" data-size="18"></i><span><b>Private by design</b>: only you can see your files</span></li>
+      </ul>
+    </div>
+    <div class="auth-foot">Powered by Gemini, Qdrant and Upstash</div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <div class="brand auth-mobile-brand"><span class="brand-mark"><i data-icon="logo" data-size="20"></i></span><span>Semantic RAG</span></div>
+      <h1 id="auth-title">Welcome back</h1>
+      <p id="auth-sub" class="muted">Log in to continue to your documents.</p>
+
+      <div class="segmented" role="tablist" aria-label="Log in or sign up">
+        <button type="button" class="seg-btn active" data-mode="login" role="tab" aria-selected="true">Log in</button>
+        <button type="button" class="seg-btn" data-mode="register" role="tab" aria-selected="false">Sign up</button>
+      </div>
+
+      <form id="auth-form" novalidate>
+        <div class="field">
+          <label for="auth-user">Username</label>
+          <input id="auth-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="e.g. rahul_01" required>
+          <small id="user-hint" class="field-hint">3 to 32 characters: letters, numbers or underscore.</small>
+        </div>
+        <div class="field">
+          <label for="auth-pass">Password</label>
+          <div class="input-group">
+            <input id="auth-pass" name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
+            <button type="button" id="pass-toggle" class="input-btn" aria-label="Show password" title="Show password"><i data-icon="eye" data-size="18"></i></button>
+          </div>
+        </div>
+        <div id="auth-error" class="alert alert-danger" role="alert" hidden></div>
+        <button id="auth-submit" class="btn primary lg block" type="submit"><span class="btn-label">Log in</span></button>
+      </form>
+
+      <p class="auth-switch muted"><span id="switch-text">New here?</span> <button type="button" id="switch-link" class="link">Create an account</button></p>
+    </div>
+  </main>
+</div>
+
+<!-- ═════════════ App ═════════════ -->
+<div id="app" class="app" hidden>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <aside id="sidebar" class="sidebar" aria-label="Sidebar">
+    <div class="sb-head">
+      <div class="brand"><span class="brand-mark"><i data-icon="logo" data-size="20"></i></span><span>Semantic RAG</span></div>
+      <button id="sb-close" class="icon-btn" aria-label="Close sidebar" title="Close sidebar"><i data-icon="panel" data-size="18"></i></button>
+    </div>
+
+    <button id="new-chat" class="btn primary block"><i data-icon="plus" data-size="18"></i><span>New chat</span></button>
+
+    <nav class="sb-nav" aria-label="Main">
+      <button class="nav-item" data-view="chat"><i data-icon="message" data-size="18"></i><span>Chat</span></button>
+      <button class="nav-item" data-view="docs"><i data-icon="file" data-size="18"></i><span>Documents</span><span id="doc-badge" class="nav-badge" hidden></span></button>
+      <button class="nav-item" data-view="dash" id="nav-dash" hidden><i data-icon="chart" data-size="18"></i><span>LangSmith</span></button>
+    </nav>
+
+    <div class="sb-section">
+      <div class="sb-search">
+        <i data-icon="search" data-size="16"></i>
+        <input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+        <kbd>Ctrl K</kbd>
+      </div>
+      <div id="chat-list" class="chat-groups" aria-label="Your chats"></div>
+    </div>
+
+    <div class="sb-foot">
+      <button id="user-btn" class="user-btn" aria-haspopup="menu" aria-expanded="false">
+        <span id="user-avatar" class="avatar">?</span>
+        <span class="user-meta"><b id="user-name">user</b><small id="user-role">Signed in</small></span>
+        <i data-icon="chevron" data-size="16"></i>
+      </button>
+      <div id="user-menu" class="menu" role="menu" hidden>
+        <button class="menu-item" id="menu-theme" role="menuitem"><i data-icon="moon" data-size="16"></i><span>Dark mode</span></button>
+        <button class="menu-item danger" id="menu-logout" role="menuitem"><i data-icon="logout" data-size="16"></i><span>Log out</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button id="sb-open" class="icon-btn" aria-label="Open sidebar" title="Open sidebar"><i data-icon="panel" data-size="20"></i></button>
+      <h1 id="view-title" class="view-title">New chat</h1>
+      <div class="spacer"></div>
+      <button id="top-new" class="btn small ghost only-mobile" aria-label="New chat"><i data-icon="plus" data-size="16"></i></button>
+      <button id="theme-btn" class="icon-btn" aria-label="Switch theme" title="Switch theme"><i data-icon="moon" data-size="18"></i></button>
+    </header>
+
+    <!-- Chat -->
+    <section id="view-chat" class="view view-chat" aria-label="Chat">
+      <div id="messages" class="scroll" role="log" aria-live="polite"><div id="thread" class="thread"></div></div>
+      <div class="composer-wrap">
+        <div class="composer-inner">
+          <div id="gate-banner" class="banner" hidden>
+            <i data-icon="upload" data-size="18"></i>
+            <span><b>Upload a document to start chatting.</b> Answers are based on your own files.</span>
+            <button id="gate-upload" class="btn small primary">Upload a document</button>
+          </div>
+          <div id="composer-uploads" class="composer-uploads" aria-live="polite"></div>
+          <form id="composer" class="composer" autocomplete="off">
+            <button type="button" id="attach-btn" class="icon-btn" aria-label="Upload a document" title="Upload a document"><i data-icon="paperclip" data-size="20"></i></button>
+            <textarea id="question" rows="1" maxlength="1000" placeholder="Ask a question about your documents…" aria-label="Your question"></textarea>
+            <span id="char-count" class="char-count" hidden></span>
+            <button id="send-btn" class="send-btn" type="submit" aria-label="Send" title="Send"><i data-icon="send" data-size="18"></i></button>
+          </form>
+          <div id="hint" class="hint">Enter to send · Shift + Enter for a new line · follow-ups remember this chat</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Documents -->
+    <section id="view-docs" class="view scroll" aria-label="Documents" hidden>
+      <div class="page">
+        <div class="page-head">
+          <div><h2>Documents</h2><p class="muted">Upload the files you want to ask questions about. They stay private to your account.</p></div>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload documents">
+          <span class="dz-icon"><i data-icon="upload" data-size="26"></i></span>
+          <div class="dz-title"><b>Click to upload</b> or drag and drop</div>
+          <div class="muted small">PDF, DOCX or TXT · up to 5 MB each</div>
+        </div>
+        <ul id="upload-queue" class="upload-queue" aria-live="polite"></ul>
+
+        <div class="section-head"><h3>Your documents</h3><span id="doc-count" class="count" hidden></span></div>
+        <ul id="doc-list" class="doc-grid"></ul>
+
+        <div class="section-head"><h3>Cache performance</h3><button id="refresh-stats" class="icon-btn" aria-label="Refresh" title="Refresh"><i data-icon="refresh" data-size="16"></i></button></div>
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-num" id="st-hits">0</div><div class="stat-lbl">Instant answers (cache hits)</div></div>
+          <div class="stat"><div class="stat-num" id="st-misses">0</div><div class="stat-lbl">New answers (misses)</div></div>
+          <div class="stat"><div class="stat-num" id="st-rate">0%</div><div class="stat-lbl">Hit rate</div><div class="meter"><div id="st-bar" class="meter-fill"></div></div></div>
+          <div class="stat"><div class="stat-num" id="st-cached">0</div><div class="stat-lbl">Answers saved</div></div>
+        </div>
+        <div id="services" class="chips services"></div>
+      </div>
+    </section>
+
+    <!-- LangSmith dashboard (admins only) -->
+    <section id="view-dash" class="view scroll" aria-label="LangSmith dashboard" hidden>
+      <div class="page wide">
+        <div class="page-head">
+          <div><h2>LangSmith</h2><p class="muted">Usage, tokens, speed and errors for every question.</p></div>
+          <div class="page-actions">
+            <select id="dash-days" aria-label="Time range">
+              <option value="1">Last 24 hours</option>
+              <option value="7" selected>Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <button id="dash-refresh" class="btn"><i data-icon="refresh" data-size="16"></i><span>Refresh</span></button>
+            <a id="dash-open" class="btn" target="_blank" rel="noopener noreferrer" hidden><span>Open in LangSmith</span><i data-icon="external" data-size="16"></i></a>
+          </div>
+        </div>
+        <div id="dash-body"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<input id="file-input" type="file" multiple accept=".pdf,.docx,.txt" hidden>
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+<script src="/app.js?v=3"></script>
+</body>
+</html>
